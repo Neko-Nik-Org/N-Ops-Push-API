@@ -1,0 +1,11 @@
+.env
+.git
+data/
+secrets/
+certs/
+keys/
+bin/
+*.p8
+*.pem
+*.key
+*service-account*.json

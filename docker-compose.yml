@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: nops-push-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-nops_push}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nops} -d ${POSTGRES_DB:-nops_push}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  nops-push:
+    build: .
+    image: nops-push:latest
+    container_name: nops-push
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HEALTH_ADDR: 127.0.0.1:8081
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      # APNs and FCM are each optional. /dev/null as a fallback keeps the
+      # mount valid when a provider's *_HOST_PATH is unset.
+      - ${APNS_KEY_HOST_PATH:-/dev/null}:/secrets/apns-key.p8:ro
+      - ${FCM_SERVICE_ACCOUNT_HOST_PATH:-/dev/null}:/secrets/fcm-service-account.json:ro
+      # Server certificate, key and client CA for TLS/mTLS (see TLS_* in .env).
+      - ${TLS_DIR_HOST_PATH:-./certs}:/certs:ro
+    ports:
+      # Bind to a specific address, never 0.0.0.0. See BIND_ADDR in .env.
+      - "${BIND_ADDR:-127.0.0.1}:${PUBLISH_PORT:-50051}:50051"
+
+volumes:
+  pgdata:

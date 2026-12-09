@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+// nops-push: a self-hosted push gateway for N-Ops.
+//
+// The Main API registers devices and hands over notifications that are
+// already encrypted for each device and signed. The gateway checks the
+// signature against the key pinned at registration and forwards the
+// ciphertext to APNs or FCM. It never sees the notification text.
+package nops.push.v1;
+
+option go_package = "github.com/yourorg/nops-push/gen/nops/push/v1;pushv1";
+
+service PushGateway {
+  // Register or refresh a device. The first signer key registered for a
+  // device_identifier is pinned; a later call with another key fails with
+  // PERMISSION_DENIED.
+  rpc RegisterDevice(RegisterDeviceRequest) returns (RegisterDeviceResponse);
+
+  // Remove a device. Succeeds whether or not the device was registered.
+  rpc DeleteDevice(DeleteDeviceRequest) returns (DeleteDeviceResponse);
+
+  // Deliver up to 100 notifications. Each one is checked and sent
+  // independently; the response says which devices are gone for good.
+  rpc Deliver(DeliverRequest) returns (DeliverResponse);
+}
+
+enum Provider {
+  PROVIDER_UNSPECIFIED = 0;
+  APNS = 1;      // iOS, APNs device token (hex)
+  FCM_TOKEN = 2; // Android or web, FCM registration token (legacy)
+  FCM_FID = 3;   // Android, Firebase installation ID (current)
+}
+
+enum ApnsEnvironment {
+  APNS_ENVIRONMENT_UNSPECIFIED = 0;
+  DEVELOPMENT = 1; // debug builds from Xcode
+  PRODUCTION = 2;  // TestFlight and App Store builds
+}
+
+enum NotificationType {
+  NOTIFICATION_TYPE_UNSPECIFIED = 0;
+  ALERT = 1;      // shown to the user after the app decrypts it
+  BACKGROUND = 2; // silent; the app wakes up, e.g. to withdraw a notification
+}
+
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  NORMAL = 1;
+  HIGH = 2;
+  CRITICAL = 3; // panic alerts; iOS needs Apple's critical-alerts entitlement
+}
+
+message RegisterDeviceRequest {
+  // Opaque id chosen by the Main API, 1 to 256 characters of
+  // [A-Za-z0-9+/=_-]. Not secret.
+  string device_identifier = 1;
+  // RSA PKCS#1 v1.5 SHA-512 signature over the UTF-8 bytes of
+  // device_identifier, made with the signer's private key.
+  bytes device_identifier_signature = 2;
+  // PEM-encoded RSA public key (2048 to 8192 bits) of the signer: the
+  // Main API key that will sign every notification for this device.
+  string signer_public_key = 3;
+  Provider provider = 4;
+  // The real push token from the phone or browser.
+  string push_token = 5;
+  // Required for APNS, must be unspecified for FCM.
+  ApnsEnvironment apns_environment = 6;
+}
+
+message RegisterDeviceResponse {}
+
+message DeleteDeviceRequest {
+  string device_identifier = 1;
+  // Same signature as at registration, checked against the pinned key.
+  bytes device_identifier_signature = 2;
+}
+
+message DeleteDeviceResponse {}
+
+message Notification {
+  string device_identifier = 1;
+  // Lowercase hex SHA-512 of the push token the Main API believes the
+  // device has. Must match the token stored at registration.
+  string push_token_hash = 2;
+  // The notification, encrypted for this device (see pkg/e2e). 1 to 2048 bytes.
+  bytes ciphertext = 3;
+  // RSA PKCS#1 v1.5 SHA-512 signature over e2e.SigningInput(...) of all
+  // other fields, made with the pinned signer key.
+  bytes signature = 4;
+  NotificationType type = 5;
+  Priority priority = 6;
+  // Optional. A newer notification with the same id replaces the older one
+  // on the device. At most 64 bytes.
+  string collapse_id = 7;
+  // Optional. How long the provider should keep trying, 0 = provider default.
+  int32 ttl_seconds = 8;
+}
+
+message DeliverRequest {
+  repeated Notification notifications = 1;
+}
+
+message DeliverResponse {
+  int32 sent = 1;
+  int32 failed = 2;
+  // Devices the gateway does not know, or whose token APNs/FCM reports as
+  // permanently gone. The Main API should delete its own registration for
+  // each of them.
+  repeated string unknown = 3;
+}

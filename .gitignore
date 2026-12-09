@@ -1,0 +1,14 @@
+# secrets and state
+.env
+data/
+secrets/
+certs/
+keys/
+*.p8
+*.pem
+*.key
+*service-account*.json
+
+# build output
+bin/
+gen/

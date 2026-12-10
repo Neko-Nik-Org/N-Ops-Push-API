@@ -45,6 +45,7 @@ commands:
 
 run "nops-pushctl <command> -h" for the flags of a command`
 
+// main dispatches to the sub-command named by the first argument.
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, usage)
@@ -77,6 +78,7 @@ type conn struct {
 	addr, ca, cert, key, signerKey *string
 }
 
+// connFlags registers the connection flags shared by every networked command.
 func connFlags(fs *flag.FlagSet) conn {
 	return conn{
 		addr:      fs.String("addr", "localhost:50051", "gateway address"),
@@ -87,6 +89,8 @@ func connFlags(fs *flag.FlagSet) conn {
 	}
 }
 
+// dial opens a gRPC client: plaintext by default, TLS when -ca is given, and
+// mTLS when -cert and -key are also given. The returned func closes the connection.
 func (c conn) dial() (pushv1.PushGatewayClient, func(), error) {
 	creds := insecure.NewCredentials()
 	if *c.ca != "" {
@@ -115,6 +119,7 @@ func (c conn) dial() (pushv1.PushGatewayClient, func(), error) {
 	return pushv1.NewPushGatewayClient(cc), func() { cc.Close() }, nil
 }
 
+// signer loads the signer private key that signs registrations and notifications.
 func (c conn) signer() (*rsa.PrivateKey, error) {
 	data, err := os.ReadFile(*c.signerKey)
 	if err != nil {
@@ -123,12 +128,15 @@ func (c conn) signer() (*rsa.PrivateKey, error) {
 	return e2e.ParsePrivateKeyPEM(data)
 }
 
+// callContext returns a 15 second context carrying the NOPS_API_KEY environment
+// variable as the x-api-key header the gateway requires.
 func callContext() (context.Context, context.CancelFunc) {
 	key := os.Getenv("NOPS_API_KEY")
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	return metadata.AppendToOutgoingContext(ctx, "x-api-key", key), cancel
 }
 
+// keygen writes a signer key pair and a device key pair into -dir, for testing.
 func keygen(args []string) error {
 	fs := flag.NewFlagSet("keygen", flag.ExitOnError)
 	dir := fs.String("dir", "keys", "output directory")
@@ -158,6 +166,8 @@ var providers = map[string]pushv1.Provider{
 	"apns": pushv1.Provider_APNS, "fcm_token": pushv1.Provider_FCM_TOKEN, "fcm_fid": pushv1.Provider_FCM_FID,
 }
 
+// register signs the device identifier with the signer key and registers the
+// device, as the Main API would.
 func register(args []string) error {
 	fs := flag.NewFlagSet("register", flag.ExitOnError)
 	c := connFlags(fs)
@@ -203,6 +213,8 @@ func register(args []string) error {
 	return err
 }
 
+// send encrypts a message for the device, signs it with the signer key and
+// delivers it through the gateway, as the Main API would.
 func send(args []string) error {
 	fs := flag.NewFlagSet("send", flag.ExitOnError)
 	c := connFlags(fs)
@@ -264,6 +276,7 @@ func send(args []string) error {
 	return nil
 }
 
+// del signs the device identifier and asks the gateway to forget the device.
 func del(args []string) error {
 	fs := flag.NewFlagSet("delete", flag.ExitOnError)
 	c := connFlags(fs)
@@ -291,6 +304,7 @@ func del(args []string) error {
 	return nil
 }
 
+// decrypt opens an encrypted payload with a device key, as the mobile app does.
 func decrypt(args []string) error {
 	fs := flag.NewFlagSet("decrypt", flag.ExitOnError)
 	keyPath := fs.String("device-key", "keys/device.key", "device private key (PEM)")

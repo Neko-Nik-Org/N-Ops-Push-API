@@ -107,6 +107,8 @@ func Load(getenv func(string) string) (Config, error) {
 	return c, nil
 }
 
+// countSet returns how many of vals are non-empty; used to require that a
+// provider's settings are all present or all absent.
 func countSet(vals []string) int {
 	n := 0
 	for _, v := range vals {

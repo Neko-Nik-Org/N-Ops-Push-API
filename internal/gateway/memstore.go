@@ -11,8 +11,11 @@ type MemoryStore struct {
 	devices map[string]Device
 }
 
+// NewMemoryStore returns an empty MemoryStore.
 func NewMemoryStore() *MemoryStore { return &MemoryStore{devices: map[string]Device{}} }
 
+// Upsert saves d, refusing a different signer key for a known device (key
+// pinning, like the Postgres store).
 func (m *MemoryStore) Upsert(_ context.Context, d Device) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -26,6 +29,7 @@ func (m *MemoryStore) Upsert(_ context.Context, d Device) error {
 	return nil
 }
 
+// Get returns the device or ErrNotFound.
 func (m *MemoryStore) Get(_ context.Context, id string) (Device, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -36,6 +40,7 @@ func (m *MemoryStore) Get(_ context.Context, id string) (Device, error) {
 	return d, nil
 }
 
+// Delete removes the device; a missing device is not an error.
 func (m *MemoryStore) Delete(_ context.Context, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -43,6 +48,7 @@ func (m *MemoryStore) Delete(_ context.Context, id string) error {
 	return nil
 }
 
+// Count returns the number of stored devices.
 func (m *MemoryStore) Count(context.Context) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

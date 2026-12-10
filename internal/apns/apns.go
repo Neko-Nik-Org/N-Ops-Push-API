@@ -91,6 +91,7 @@ func New(cfg Config) (*Client, error) {
 	}, nil
 }
 
+// parseP8 reads the Apple .p8 auth key (PEM, PKCS#8) and requires an ECDSA key.
 func parseP8(data []byte) (*ecdsa.PrivateKey, error) {
 	block, _ := pem.Decode(data)
 	if block == nil {
@@ -218,6 +219,8 @@ func (c *Client) providerToken() (string, error) {
 	return c.token, nil
 }
 
+// resetToken drops the cached provider JWT so the next Send signs a new one,
+// used after Apple rejects the current token.
 func (c *Client) resetToken() {
 	c.mu.Lock()
 	c.token = ""

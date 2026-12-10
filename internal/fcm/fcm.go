@@ -254,6 +254,8 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 	return c.access, nil
 }
 
+// signedJWT builds the RS256 JWT, signed with the service account key, that is
+// exchanged at the token URL for an OAuth access token.
 func (c *Client) signedJWT(now time.Time) (string, error) {
 	header, _ := json.Marshal(map[string]string{"alg": "RS256", "typ": "JWT"})
 	claims, _ := json.Marshal(map[string]any{
@@ -273,6 +275,8 @@ func (c *Client) signedJWT(now time.Time) (string, error) {
 	return signingInput + "." + enc.EncodeToString(sig), nil
 }
 
+// resetToken drops the cached access token so the next Send fetches a new one,
+// used after Google rejects the current token.
 func (c *Client) resetToken() {
 	c.mu.Lock()
 	c.access = ""

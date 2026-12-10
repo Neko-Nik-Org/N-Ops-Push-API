@@ -105,6 +105,7 @@ func Open(devicePriv *rsa.PrivateKey, ciphertext []byte) ([]byte, error) {
 	return gcm.Open(nil, nonce, rest[keyLen+gcm.NonceSize():], nil)
 }
 
+// newGCM builds an AES-GCM cipher from a 16, 24 or 32 byte key.
 func newGCM(key []byte) (cipher.AEAD, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {

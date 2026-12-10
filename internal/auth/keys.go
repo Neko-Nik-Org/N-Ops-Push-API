@@ -12,6 +12,7 @@ type Keys struct {
 	digests [][32]byte
 }
 
+// NewKeys stores only the SHA-256 digest of each key.
 func NewKeys(keys []string) *Keys {
 	k := &Keys{}
 	for _, key := range keys {

@@ -20,10 +20,13 @@ type Server struct {
 	gw *gateway.Gateway
 }
 
+// NewServer returns the gRPC service backed by gw.
 func NewServer(gw *gateway.Gateway) *Server {
 	return &Server{gw: gw}
 }
 
+// RegisterDevice converts the request and lets the gateway validate it and pin
+// the signer key.
 func (s *Server) RegisterDevice(ctx context.Context, req *pushv1.RegisterDeviceRequest) (*pushv1.RegisterDeviceResponse, error) {
 	err := s.gw.Register(ctx, gateway.Registration{
 		DeviceIdentifier:          req.GetDeviceIdentifier(),
@@ -39,6 +42,7 @@ func (s *Server) RegisterDevice(ctx context.Context, req *pushv1.RegisterDeviceR
 	return &pushv1.RegisterDeviceResponse{}, nil
 }
 
+// DeleteDevice removes a device after the gateway checks the pinned key's signature.
 func (s *Server) DeleteDevice(ctx context.Context, req *pushv1.DeleteDeviceRequest) (*pushv1.DeleteDeviceResponse, error) {
 	if err := s.gw.Delete(ctx, req.GetDeviceIdentifier(), req.GetDeviceIdentifierSignature()); err != nil {
 		return nil, toStatus(ctx, err)
@@ -46,6 +50,8 @@ func (s *Server) DeleteDevice(ctx context.Context, req *pushv1.DeleteDeviceReque
 	return &pushv1.DeleteDeviceResponse{}, nil
 }
 
+// Deliver converts a batch of up to 100 notifications and returns how many were
+// sent, failed, and which device identifiers are unknown to the gateway.
 func (s *Server) Deliver(ctx context.Context, req *pushv1.DeliverRequest) (*pushv1.DeliverResponse, error) {
 	batch := make([]gateway.Notification, len(req.GetNotifications()))
 	for i, n := range req.GetNotifications() {
@@ -91,6 +97,7 @@ func toStatus(ctx context.Context, err error) error {
 // Enum names become the strings the gateway (and the signature) use. An
 // unspecified or unknown value maps to "", which the gateway rejects.
 
+// providerName maps the proto enum to the gateway's provider string.
 func providerName(p pushv1.Provider) string {
 	switch p {
 	case pushv1.Provider_APNS:
@@ -103,6 +110,7 @@ func providerName(p pushv1.Provider) string {
 	return ""
 }
 
+// environmentName maps the proto enum to "development" or "production".
 func environmentName(e pushv1.ApnsEnvironment) string {
 	switch e {
 	case pushv1.ApnsEnvironment_DEVELOPMENT:
@@ -113,6 +121,7 @@ func environmentName(e pushv1.ApnsEnvironment) string {
 	return ""
 }
 
+// typeName maps the proto enum to the notification type string.
 func typeName(t pushv1.NotificationType) string {
 	switch t {
 	case pushv1.NotificationType_ALERT:
@@ -123,6 +132,7 @@ func typeName(t pushv1.NotificationType) string {
 	return ""
 }
 
+// priorityName maps the proto enum to the priority string.
 func priorityName(p pushv1.Priority) string {
 	switch p {
 	case pushv1.Priority_NORMAL:

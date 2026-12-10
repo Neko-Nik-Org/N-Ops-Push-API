@@ -50,6 +50,7 @@ func Open(ctx context.Context, driver, dsn string) (*Postgres, error) {
 	return &Postgres{db: db}, nil
 }
 
+// Close releases the database connections.
 func (s *Postgres) Close() error { return s.db.Close() }
 
 // Upsert inserts a device or refreshes its token fields. The WHERE clause
@@ -82,6 +83,7 @@ func (s *Postgres) Upsert(ctx context.Context, d gateway.Device) error {
 	return nil
 }
 
+// Get returns the device or gateway.ErrNotFound.
 func (s *Postgres) Get(ctx context.Context, identifier string) (gateway.Device, error) {
 	var d gateway.Device
 	var created, updated int64
@@ -98,11 +100,13 @@ func (s *Postgres) Get(ctx context.Context, identifier string) (gateway.Device, 
 	return d, err
 }
 
+// Delete removes the device; a missing device is not an error.
 func (s *Postgres) Delete(ctx context.Context, identifier string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM devices WHERE device_identifier = $1`, identifier)
 	return err
 }
 
+// Count returns the number of stored devices (used by /health).
 func (s *Postgres) Count(ctx context.Context) (int, error) {
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM devices`).Scan(&n)

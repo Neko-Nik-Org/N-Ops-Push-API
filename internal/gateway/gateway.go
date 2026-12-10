@@ -215,6 +215,14 @@ const (
 	outcomeUnknown
 )
 
+// deliverOne runs one notification through the pipeline; any failed step stops it:
+//
+//  1. shape check (sizes, enums, formats)
+//  2. look up the device; none means "unknown"
+//  3. the push token hash must match the stored registration
+//  4. the signature must verify against the device's pinned signer key
+//  5. replay check: the same signature is sent only once per window
+//  6. hand the ciphertext to APNs or FCM; a dead token deletes the device
 func (g *Gateway) deliverOne(ctx context.Context, n Notification) entryOutcome {
 	log := g.log.With("device", shortID(n.DeviceIdentifier))
 	if !reIdentifier.MatchString(n.DeviceIdentifier) || !reTokenHash.MatchString(n.PushTokenHash) ||
@@ -278,7 +286,7 @@ func (g *Gateway) deliverOne(ctx context.Context, n Notification) entryOutcome {
 		return outcomeSent
 	case Gone:
 		g.replay.Forget(replayKey)
-		log.Info("push token gone, removing device", "provider", d.Provider, "err", err)
+		log.Info("push token gone, removing device", "provider", d.Provider)
 		if err := g.store.Delete(ctx, d.Identifier); err != nil {
 			log.Error("delete gone device failed", "err", err)
 		}
@@ -290,6 +298,7 @@ func (g *Gateway) deliverOne(ctx context.Context, n Notification) entryOutcome {
 	}
 }
 
+// senderFor returns the sender for a provider, or nil when it is not configured.
 func (g *Gateway) senderFor(provider string) Sender {
 	switch provider {
 	case ProviderAPNs:

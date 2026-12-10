@@ -90,6 +90,8 @@ type Sender interface {
 // upper-case reason such as "INVALID_SIGNATURE".
 type InvalidError struct{ Code string }
 
+// Error returns the reason code.
 func (e *InvalidError) Error() string { return e.Code }
 
+// invalid wraps a reason code as an InvalidError.
 func invalid(code string) error { return &InvalidError{Code: code} }

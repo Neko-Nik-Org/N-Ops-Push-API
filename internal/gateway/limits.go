@@ -22,6 +22,7 @@ type replayEntry struct {
 	expires time.Time
 }
 
+// NewReplayGuard remembers keys for window, holding at most capacity of them.
 func NewReplayGuard(window time.Duration, capacity int) *ReplayGuard {
 	return &ReplayGuard{
 		window:   window,
@@ -58,12 +59,14 @@ func (g *ReplayGuard) Forget(key string) {
 	delete(g.expires, key)
 }
 
+// purge forgets every entry whose window has passed. Callers hold g.mu.
 func (g *ReplayGuard) purge(now time.Time) {
 	for len(g.order) > 0 && !g.order[0].expires.After(now) {
 		g.dropOldest()
 	}
 }
 
+// dropOldest forgets the entry that was inserted first. Callers hold g.mu.
 func (g *ReplayGuard) dropOldest() {
 	e := g.order[0]
 	g.order = g.order[1:]
@@ -85,6 +88,7 @@ type Budget struct {
 	events []time.Time
 }
 
+// NewBudget allows max events in any sliding period.
 func NewBudget(max int, period time.Duration) *Budget {
 	return &Budget{max: max, period: period, now: time.Now}
 }
@@ -120,6 +124,7 @@ type bucket struct {
 	last   time.Time
 }
 
+// NewRateLimiter gives every caller perMinute requests per minute.
 func NewRateLimiter(perMinute int) *RateLimiter {
 	return &RateLimiter{perMinute: float64(perMinute), now: time.Now, buckets: make(map[string]*bucket)}
 }

@@ -36,6 +36,8 @@ import (
 	"github.com/yourorg/nops-push/internal/store"
 )
 
+// main is the gateway entry point. With the argument "healthcheck" it probes
+// /health and exits (used by the Docker HEALTHCHECK); otherwise it runs the server.
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		addr := os.Getenv("HEALTH_ADDR")
@@ -57,6 +59,14 @@ func main() {
 	}
 }
 
+// run wires the service together and blocks until shutdown:
+//
+//  1. load and validate configuration from the environment
+//  2. open Postgres (creates the schema if needed)
+//  3. build the APNs and/or FCM senders that are configured
+//  4. build the Gateway (the rules) and the gRPC guard (API key + rate limit)
+//  5. start the gRPC server (TLS or mTLS if configured) and the /health endpoint
+//  6. on SIGINT/SIGTERM stop accepting calls and drain in-flight ones
 func run(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -133,8 +143,13 @@ func run(log *slog.Logger) error {
 		Handler:           health.Handler(gw),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	// Bind now so a busy health port stops startup instead of only logging.
+	healthLis, err := net.Listen("tcp", cfg.HealthAddr)
+	if err != nil {
+		return fmt.Errorf("health endpoint: %w", err)
+	}
 	go func() {
-		if err := httpHealth.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := httpHealth.Serve(healthLis); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("health endpoint stopped", "err", err)
 		}
 	}()

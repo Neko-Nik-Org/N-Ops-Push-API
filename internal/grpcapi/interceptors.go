@@ -36,6 +36,8 @@ func UnaryGuard(keys *auth.Keys, limiter *gateway.RateLimiter, log *slog.Logger)
 	}
 }
 
+// authorize requires exactly one valid x-api-key and spends one rate-limit token.
+// It returns the key's fingerprint (never the key) for logging.
 func authorize(ctx context.Context, keys *auth.Keys, limiter *gateway.RateLimiter) (string, error) {
 	md, _ := metadata.FromIncomingContext(ctx)
 	vals := md.Get("x-api-key")

@@ -314,7 +314,7 @@ sensitive.
 
 - **Pinning.** The registration signature proves the caller holds the private key for `signer_public_key`. The first key registered for a `device_identifier` is pinned in one atomic SQL statement; a later registration under another key gets `DEVICE_KEY_MISMATCH`. A token refresh under the same key is accepted.
 - **Two layers on Deliver.** The API key (and mTLS, if enabled) proves the caller may use the gateway; the per-notification signature proves the pinned signer created it.
-- **Replays.** The gateway remembers `(device_identifier, signature)` for five minutes after a send and drops repeats, including duplicates inside one batch; it holds at most 16,384 entries. A failed send does not block a retry.
+- **Replays.** The gateway remembers `(device_identifier, signature)` for five minutes after a send and drops repeats, including duplicates inside one batch; it holds at most 16,384 entries. A failed send does not block a retry. The memory is per process: it is lost on restart and not shared between replicas, so run a single instance or accept replays inside the window.
 - **Token hash.** A notification whose `push_token_hash` does not match the stored token fails; this catches a Main API that holds an outdated token.
 - **Unknown cap.** At most 10 devices per hour are reported as `unknown` (never registered, or declared dead by Apple/Google); beyond that they count as `failed`. Apple answers a wrong-environment token like a dead one, and a misconfiguration should not make the Main API delete every registration at once.
 - **Limits.** 1 MiB per gRPC message, 100 notifications per `Deliver`, 2048-byte ciphertext, 64-byte collapse id, 28-day TTL, `RATE_LIMIT_PER_MINUTE` per API key, 16 provider calls in parallel per request.
@@ -412,7 +412,12 @@ internal/auth/       API keys
 internal/health/     GET /health
 ```
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as
+described in [SECURITY.md](SECURITY.md). Everyone taking part follows the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## License
 
-No license is set yet. Add a `LICENSE` file before publishing the code
-outside your organization.
+[GNU GPL v3.0](LICENSE).

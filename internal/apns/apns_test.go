@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yourorg/nops-push/internal/gateway"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/gateway"
 )
 
 type seen struct {
@@ -97,7 +97,7 @@ func newTestClient(t *testing.T, answers map[string][2]string) (*Client, *fakeAP
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 
-	c, err := New(Config{KeyPEM: p8, KeyID: "KEYID12345", TeamID: "TEAMID1234", Topic: "com.yourorg.nops"})
+	c, err := New(Config{KeyPEM: p8, KeyID: "KEYID12345", TeamID: "TEAMID1234", Topic: "com.Neko-Nik-Org.nops"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestSendAlert(t *testing.T) {
 		t.Errorf("path = %s", got.path)
 	}
 	for k, want := range map[string]string{
-		"apns-topic": "com.yourorg.nops", "apns-push-type": "alert", "apns-priority": "10", "apns-collapse-id": "c1",
+		"apns-topic": "com.Neko-Nik-Org.nops", "apns-push-type": "alert", "apns-priority": "10", "apns-collapse-id": "c1",
 	} {
 		if v := got.headers.Get(k); v != want {
 			t.Errorf("%s = %q, want %q", k, v, want)

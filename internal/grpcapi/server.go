@@ -10,8 +10,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pushv1 "github.com/yourorg/nops-push/gen/nops/push/v1"
-	"github.com/yourorg/nops-push/internal/gateway"
+	pushv1 "github.com/Neko-Nik-Org/N-Ops-Push-API/gen/nops/push/v1"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/gateway"
 )
 
 // Server implements pushv1.PushGatewayServer.

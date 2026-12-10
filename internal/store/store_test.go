@@ -9,7 +9,7 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/yourorg/nops-push/internal/gateway"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/gateway"
 )
 
 // Needs a real Postgres instance: set POSTGRES_TEST_DSN to run these, e.g.

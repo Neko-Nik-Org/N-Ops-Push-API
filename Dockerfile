@@ -14,8 +14,8 @@ COPY . .
 # and build. CGO is off: both the gRPC stack and the Postgres driver (pgx)
 # are pure Go, so the binary is fully static.
 RUN protoc -I proto \
-      --go_out=. --go_opt=module=github.com/yourorg/nops-push \
-      --go-grpc_out=. --go-grpc_opt=module=github.com/yourorg/nops-push \
+      --go_out=. --go_opt=module=github.com/Neko-Nik-Org/N-Ops-Push-API \
+      --go-grpc_out=. --go-grpc_opt=module=github.com/Neko-Nik-Org/N-Ops-Push-API \
       nops/push/v1/push.proto \
  && { [ -f go.sum ] || go mod tidy; } \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/nops-push ./cmd/nops-push

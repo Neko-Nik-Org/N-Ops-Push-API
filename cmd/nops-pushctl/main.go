@@ -30,8 +30,8 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 
-	pushv1 "github.com/yourorg/nops-push/gen/nops/push/v1"
-	"github.com/yourorg/nops-push/pkg/e2e"
+	pushv1 "github.com/Neko-Nik-Org/N-Ops-Push-API/gen/nops/push/v1"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/pkg/e2e"
 )
 
 const usage = `usage: nops-pushctl <command> [flags]

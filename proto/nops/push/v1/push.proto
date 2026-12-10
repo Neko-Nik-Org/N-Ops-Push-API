@@ -8,7 +8,7 @@ syntax = "proto3";
 // ciphertext to APNs or FCM. It never sees the notification text.
 package nops.push.v1;
 
-option go_package = "github.com/yourorg/nops-push/gen/nops/push/v1;pushv1";
+option go_package = "github.com/Neko-Nik-Org/N-Ops-Push-API/gen/nops/push/v1;pushv1";
 
 service PushGateway {
   // Register or refresh a device. The first signer key registered for a

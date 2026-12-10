@@ -18,10 +18,10 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
-	pushv1 "github.com/yourorg/nops-push/gen/nops/push/v1"
-	"github.com/yourorg/nops-push/internal/auth"
-	"github.com/yourorg/nops-push/internal/gateway"
-	"github.com/yourorg/nops-push/pkg/e2e"
+	pushv1 "github.com/Neko-Nik-Org/N-Ops-Push-API/gen/nops/push/v1"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/auth"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/gateway"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/pkg/e2e"
 )
 
 const apiKey = "test-api-key-0123456789abcdef0123456789"

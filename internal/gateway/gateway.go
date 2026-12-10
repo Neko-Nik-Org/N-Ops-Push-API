@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yourorg/nops-push/pkg/e2e"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/pkg/e2e"
 )
 
 // Limits on what one request may contain.

@@ -1,4 +1,4 @@
-module github.com/yourorg/nops-push
+module github.com/Neko-Nik-Org/N-Ops-Push-API
 
 go 1.26.0
 

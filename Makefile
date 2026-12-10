@@ -1,6 +1,6 @@
 # Each command line below a target must start with a Tab.
 
-MODULE := github.com/yourorg/nops-push
+MODULE := github.com/Neko-Nik-Org/N-Ops-Push-API
 BIN    := bin
 
 .PHONY: tools gen deps build test run keys docker clean

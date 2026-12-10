@@ -22,10 +22,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/yourorg/nops-push/internal/apns"
-	"github.com/yourorg/nops-push/internal/fcm"
-	"github.com/yourorg/nops-push/internal/gateway"
-	"github.com/yourorg/nops-push/pkg/e2e"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/apns"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/fcm"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/gateway"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/pkg/e2e"
 )
 
 // recorder is a fake Apple + Google: it accepts everything and keeps the
@@ -64,7 +64,7 @@ func TestPipeline(t *testing.T) {
 	ecDER, _ := x509.MarshalPKCS8PrivateKey(ecKey)
 	apnsClient, err := apns.New(apns.Config{
 		KeyPEM: pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: ecDER}),
-		KeyID:  "KEYID12345", TeamID: "TEAMID1234", Topic: "com.yourorg.nops",
+		KeyID:  "KEYID12345", TeamID: "TEAMID1234", Topic: "com.Neko-Nik-Org.nops",
 	})
 	if err != nil {
 		t.Fatal(err)

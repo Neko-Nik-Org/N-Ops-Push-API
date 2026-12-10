@@ -24,7 +24,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yourorg/nops-push/internal/gateway"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/gateway"
 )
 
 const (

@@ -11,8 +11,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/yourorg/nops-push/internal/auth"
-	"github.com/yourorg/nops-push/internal/gateway"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/auth"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/gateway"
 )
 
 // UnaryGuard runs before every handler. It checks the x-api-key header and the

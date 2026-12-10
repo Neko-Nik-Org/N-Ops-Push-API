@@ -25,15 +25,15 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
 
-	pushv1 "github.com/yourorg/nops-push/gen/nops/push/v1"
-	"github.com/yourorg/nops-push/internal/apns"
-	"github.com/yourorg/nops-push/internal/auth"
-	"github.com/yourorg/nops-push/internal/config"
-	"github.com/yourorg/nops-push/internal/fcm"
-	"github.com/yourorg/nops-push/internal/gateway"
-	"github.com/yourorg/nops-push/internal/grpcapi"
-	"github.com/yourorg/nops-push/internal/health"
-	"github.com/yourorg/nops-push/internal/store"
+	pushv1 "github.com/Neko-Nik-Org/N-Ops-Push-API/gen/nops/push/v1"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/apns"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/auth"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/config"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/fcm"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/gateway"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/grpcapi"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/health"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/store"
 )
 
 // main is the gateway entry point. With the argument "healthcheck" it probes

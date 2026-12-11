@@ -1,8 +1,13 @@
-# nops-push
+# N-Ops Push API
 
 ![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
 ![gRPC](https://img.shields.io/badge/API-gRPC-244c5a)
 ![Docker](https://img.shields.io/badge/Docker-distroless-2496ED?logo=docker&logoColor=white)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17482/badge)](https://www.bestpractices.dev/projects/17482)
+
+Push gateway for [N-Ops](https://nops.app), the open-source infrastructure control plane by Neko Nik, in partnership with YSPL.
+
+**Documentation: [docs.nops.app/self-hosting/push-gateway](https://docs.nops.app/self-hosting/push-gateway)** · [Self-hosting](https://docs.nops.app/self-hosting) · [Mobile app](https://docs.nops.app/mobile) · [Security](https://docs.nops.app/security) · [Project status](https://docs.nops.app/get-started/status)
 
 > A self-hosted push gateway for N-Ops. The Main API registers devices and hands over notifications that are already encrypted for each device and signed. The gateway checks the signature against the key pinned at registration and forwards the ciphertext to Apple Push Notification service (APNs) or Firebase Cloud Messaging (FCM HTTP v1). It never sees the notification text.
 
@@ -417,6 +422,19 @@ internal/health/     GET /health
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as
 described in [SECURITY.md](SECURITY.md). Everyone taking part follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Links
+
+| | |
+| --- | --- |
+| **Documentation** | [Home](https://docs.nops.app) · [Get started](https://docs.nops.app/get-started) · [Quickstart](https://docs.nops.app/get-started/quickstart) · [Project status](https://docs.nops.app/get-started/status) · [Architecture](https://docs.nops.app/get-started/concepts/architecture) · [Guides](https://docs.nops.app/guides) · [Self-hosting](https://docs.nops.app/self-hosting) · [Push gateway](https://docs.nops.app/self-hosting/push-gateway) · [Agent](https://docs.nops.app/agent) · [API](https://docs.nops.app/api) · [Mobile](https://docs.nops.app/mobile) · [Security](https://docs.nops.app/security) · [Contributing](https://docs.nops.app/contributing) · [Changelog](https://docs.nops.app/changelog) |
+| **Repositories** | [Main API](https://github.com/Neko-Nik-Org/N-Ops-Main-API) · [Admin UI](https://github.com/Neko-Nik-Org/N-Ops-Admin-UI) · [Mobile App](https://github.com/Neko-Nik-Org/N-Ops-Mobile-App) · [Push API](https://github.com/Neko-Nik-Org/N-Ops-Push-API) · [Agent](https://github.com/Neko-Nik-Org/N-Ops-Agent) · [Docs](https://github.com/Neko-Nik-Org/N-Ops-Docs) · [Website](https://github.com/Neko-Nik-Org/N-Ops-WebSite) · [PLD Cron](https://github.com/Neko-Nik-Org/N-Ops-PLD-Cron) · [Organization](https://github.com/Neko-Nik-Org) |
+| **Docker images** | [Main API](https://hub.docker.com/r/neko7nik/n-ops-main-api) · [Admin UI](https://hub.docker.com/r/neko7nik/n-ops-admin-ui) · [PLD Cron](https://hub.docker.com/r/neko7nik/n-ops-pld-cron) |
+| **Website** | [nops.app](https://nops.app) · [Pricing](https://nops.app/pricing) · [Roadmap](https://nops.app/roadmap) · [FAQ](https://nops.app/faq) · [Waitlist](https://nops.app/waitlist) · [Press](https://nops.app/press) · [YouTube](https://www.youtube.com/watch?v=ljCA4-unSYY) |
+| **Help** | [Contact](https://nops.app/contact) · [Feedback](https://nops.app/feedback) · [Issues](https://github.com/Neko-Nik-Org/N-Ops-Main-API/issues) · [Releases](https://github.com/Neko-Nik-Org/N-Ops-Main-API/releases) · [Report a vulnerability](https://nops.app/security) |
+| **Support the project** | [GitHub Sponsors](https://github.com/sponsors/Neko-Nik) · [Buy Me a Coffee](https://buymeacoffee.com/nekonik) · [PayPal](https://paypal.me/tnr777) |
+| **Legal** | [Privacy](https://nops.app/privacy) · [Terms](https://nops.app/terms) · [GPL v3.0](https://nops.app/gpl) |
+| **Company** | [Neko Nik](https://nekonik.org) · [YSPL](https://www.yukthi.com) |
 
 ## License
 

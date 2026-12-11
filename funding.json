@@ -1,0 +1,67 @@
+{
+  "$schema": "https://fundingjson.org/schema/v1.1.1.json",
+  "version": "v1.1.1",
+  "entity": {
+    "type": "organisation",
+    "role": "owner",
+    "name": "Neko-Nik-Org",
+    "email": "nikhil@nekonik.com",
+    "phone": "",
+    "description": "Neko-Nik-Org maintains N-Ops, an open-source infrastructure control plane, under the GNU GPL v3.0.",
+    "webpageUrl": {
+      "url": "https://nops.app",
+      "wellKnown": "https://nops.app/.well-known/funding-manifest-urls"
+    }
+  },
+  "projects": [
+    {
+      "guid": "n-ops-push-api",
+      "name": "N-Ops Push API",
+      "description": "A self-hosted push gateway for N-Ops. The Main API hands it notifications that are already encrypted for each device and signed; it verifies them and forwards the ciphertext to Apple APNs or Firebase Cloud Messaging, and never sees the notification text.",
+      "webpageUrl": {
+        "url": "https://docs.nops.app/self-hosting/push-gateway",
+        "wellKnown": "https://nops.app/.well-known/funding-manifest-urls"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/Neko-Nik-Org/N-Ops-Push-API",
+        "wellKnown": "https://github.com/Neko-Nik-Org/N-Ops-Push-API/blob/main/.well-known/funding-manifest-urls"
+      },
+      "licenses": ["spdx:GPL-3.0"],
+      "tags": ["push-notifications", "grpc", "golang", "self-hosted", "encryption", "devops"]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "github-sponsors",
+        "type": "payment-provider",
+        "address": "https://github.com/sponsors/Neko-Nik",
+        "description": "Sponsor the maintainer with a GitHub account."
+      },
+      {
+        "guid": "buy-me-a-coffee",
+        "type": "payment-provider",
+        "address": "https://buymeacoffee.com/nekonik",
+        "description": "Small one-time contributions."
+      },
+      {
+        "guid": "paypal",
+        "type": "payment-provider",
+        "address": "https://paypal.me/tnr777",
+        "description": "Send an amount of your choice with PayPal."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "any-amount",
+        "status": "active",
+        "name": "Support N-Ops development",
+        "description": "Any amount, one-time or recurring, towards development and hosting of N-Ops.",
+        "amount": 0,
+        "currency": "USD",
+        "frequency": "other",
+        "channels": ["github-sponsors", "buy-me-a-coffee", "paypal"]
+      }
+    ]
+  }
+}

@@ -6,8 +6,10 @@ package main
 
 import (
 	"context"
+	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,7 +20,6 @@ import (
 	"syscall"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	grpchealth "google.golang.org/grpc/health"
@@ -33,7 +34,7 @@ import (
 	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/gateway"
 	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/grpcapi"
 	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/health"
-	"github.com/Neko-Nik-Org/N-Ops-Push-API/internal/store"
+	"github.com/Neko-Nik-Org/N-Ops-Push-API/pkg/e2e"
 )
 
 // main is the gateway entry point. With the argument "healthcheck" it probes
@@ -62,7 +63,7 @@ func main() {
 // run wires the service together and blocks until shutdown:
 //
 //  1. load and validate configuration from the environment
-//  2. open Postgres (creates the schema if needed)
+//  2. load the Main API's trusted signer public keys
 //  3. build the APNs and/or FCM senders that are configured
 //  4. build the Gateway (the rules) and the gRPC guard (API key + rate limit)
 //  5. start the gRPC server (TLS or mTLS if configured) and the /health endpoint
@@ -76,11 +77,10 @@ func run(log *slog.Logger) error {
 		return fmt.Errorf("configuration: %w", err)
 	}
 
-	st, err := store.Open(ctx, "pgx", cfg.DatabaseURL)
+	signers, err := loadSigners(cfg.SignerKeysPath)
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return fmt.Errorf("signer keys: %w", err)
 	}
-	defer st.Close()
 
 	// A nil interface (not a nil pointer) means "provider not configured".
 	var apnsSender, fcmSender gateway.Sender
@@ -110,7 +110,7 @@ func run(log *slog.Logger) error {
 		fcmSender = c
 	}
 
-	gw := gateway.New(st, apnsSender, fcmSender, log)
+	gw := gateway.New(signers, apnsSender, fcmSender, log)
 	keys := auth.NewKeys(cfg.APIKeys)
 	if keys.Empty() {
 		log.Warn("API_KEYS is empty: every call is refused until you set it")
@@ -140,7 +140,7 @@ func run(log *slog.Logger) error {
 
 	httpHealth := &http.Server{
 		Addr:              cfg.HealthAddr,
-		Handler:           health.Handler(gw),
+		Handler:           health.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	// Bind now so a busy health port stops startup instead of only logging.
@@ -192,4 +192,29 @@ func serverTLS(cfg config.Config) (credentials.TransportCredentials, error) {
 		tc.ClientAuth = tls.RequireAndVerifyClientCert
 	}
 	return credentials.NewTLS(tc), nil
+}
+
+// loadSigners reads one or more PEM public keys (several allow key rotation).
+func loadSigners(path string) ([]*rsa.PublicKey, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var keys []*rsa.PublicKey
+	for {
+		var block *pem.Block
+		block, data = pem.Decode(data)
+		if block == nil {
+			break
+		}
+		k, err := e2e.ParsePublicKeyPEM(pem.EncodeToMemory(block))
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, k)
+	}
+	if len(keys) == 0 {
+		return nil, errors.New("no PEM public key found")
+	}
+	return keys, nil
 }

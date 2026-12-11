@@ -1,11 +1,9 @@
 // Command nops-pushctl is a test client for nops-push. It plays the Main API
-// (register, send, delete) and the app (decrypt), so you can try the whole
+// (send) and the app (decrypt), so you can try the whole
 // flow from a terminal.
 //
 //	nops-pushctl keygen   -dir ./keys
-//	nops-pushctl register -id dev-1 -provider fcm_fid -token <FID>
-//	nops-pushctl send     -id dev-1 -token <FID> -text "Disk full on db-1"
-//	nops-pushctl delete   -id dev-1
+//	nops-pushctl send     -id dev-1 -provider fcm_fid -token <FID> -text "Disk full on db-1"
 //	nops-pushctl decrypt  -device-key ./keys/device.key -b64 <nops-subject>
 //
 // The API key is read from NOPS_API_KEY.
@@ -38,9 +36,8 @@ const usage = `usage: nops-pushctl <command> [flags]
 
 commands:
   keygen    create a signer key pair and a test device key pair
-  register  register a device (as the Main API would)
+            (put keys/signer.pub in SIGNER_PUBLIC_KEYS_PATH)
   send      encrypt, sign and deliver one notification
-  delete    remove a device
   decrypt   decrypt an nops-subject with a device key (what the app does)
 
 run "nops-pushctl <command> -h" for the flags of a command`
@@ -55,12 +52,8 @@ func main() {
 	switch os.Args[1] {
 	case "keygen":
 		err = keygen(os.Args[2:])
-	case "register":
-		err = register(os.Args[2:])
 	case "send":
 		err = send(os.Args[2:])
-	case "delete":
-		err = del(os.Args[2:])
 	case "decrypt":
 		err = decrypt(os.Args[2:])
 	default:
@@ -166,60 +159,15 @@ var providers = map[string]pushv1.Provider{
 	"apns": pushv1.Provider_APNS, "fcm_token": pushv1.Provider_FCM_TOKEN, "fcm_fid": pushv1.Provider_FCM_FID,
 }
 
-// register signs the device identifier with the signer key and registers the
-// device, as the Main API would.
-func register(args []string) error {
-	fs := flag.NewFlagSet("register", flag.ExitOnError)
-	c := connFlags(fs)
-	id := fs.String("id", "", "device identifier")
-	provider := fs.String("provider", "fcm_fid", "apns | fcm_token | fcm_fid")
-	token := fs.String("token", "", "push token from the device")
-	env := fs.String("env", "", "APNs only: development | production")
-	fs.Parse(args)
-
-	p, ok := providers[*provider]
-	if !ok {
-		return fmt.Errorf("unknown provider %q", *provider)
-	}
-	envs := map[string]pushv1.ApnsEnvironment{"": 0, "development": pushv1.ApnsEnvironment_DEVELOPMENT, "production": pushv1.ApnsEnvironment_PRODUCTION}
-	e, ok := envs[*env]
-	if !ok {
-		return fmt.Errorf("unknown environment %q", *env)
-	}
-	signer, err := c.signer()
-	if err != nil {
-		return err
-	}
-	sig, err := e2e.Sign(signer, []byte(*id))
-	if err != nil {
-		return err
-	}
-	pubPEM, _ := e2e.MarshalPublicKeyPEM(&signer.PublicKey)
-
-	client, closeFn, err := c.dial()
-	if err != nil {
-		return err
-	}
-	defer closeFn()
-	ctx, cancel := callContext()
-	defer cancel()
-	_, err = client.RegisterDevice(ctx, &pushv1.RegisterDeviceRequest{
-		DeviceIdentifier: *id, DeviceIdentifierSignature: sig, SignerPublicKey: string(pubPEM),
-		Provider: p, PushToken: *token, ApnsEnvironment: e,
-	})
-	if err == nil {
-		fmt.Println("registered", *id)
-	}
-	return err
-}
-
 // send encrypts a message for the device, signs it with the signer key and
 // delivers it through the gateway, as the Main API would.
 func send(args []string) error {
 	fs := flag.NewFlagSet("send", flag.ExitOnError)
 	c := connFlags(fs)
 	id := fs.String("id", "", "device identifier")
-	token := fs.String("token", "", "the device's push token (only its hash is sent)")
+	provider := fs.String("provider", "fcm_fid", "apns | fcm_token | fcm_fid")
+	token := fs.String("token", "", "the device's push token")
+	envName := fs.String("env", "", "APNs only: development | production")
 	devicePub := fs.String("device-pub", "keys/device.pub", "device public key (PEM)")
 	text := fs.String("text", "Hello from nops-push", "plaintext to encrypt")
 	typ := fs.String("type", "alert", "alert | background")
@@ -237,6 +185,15 @@ func send(args []string) error {
 		return fmt.Errorf("unknown priority %q", *priority)
 	}
 
+	p, ok := providers[*provider]
+	if !ok {
+		return fmt.Errorf("unknown provider %q", *provider)
+	}
+	envs := map[string]pushv1.ApnsEnvironment{"": 0, "development": pushv1.ApnsEnvironment_DEVELOPMENT, "production": pushv1.ApnsEnvironment_PRODUCTION}
+	apnsEnv, ok := envs[*envName]
+	if !ok {
+		return fmt.Errorf("unknown environment %q", *envName)
+	}
 	signer, err := c.signer()
 	if err != nil {
 		return err
@@ -267,40 +224,13 @@ func send(args []string) error {
 		DeviceIdentifier: env.DeviceIdentifier, PushTokenHash: env.PushTokenHash,
 		Ciphertext: env.Ciphertext, Signature: env.Signature,
 		Type: types[*typ], Priority: prios[*priority], CollapseId: env.CollapseID, TtlSeconds: env.TTLSeconds,
+		Provider: p, PushToken: *token, ApnsEnvironment: apnsEnv,
 	}}})
 	if err != nil {
 		return err
 	}
 	fmt.Printf("sent=%d failed=%d unknown=%v\n", resp.GetSent(), resp.GetFailed(), resp.GetUnknown())
 	fmt.Println("nops-subject:", base64.StdEncoding.EncodeToString(env.Ciphertext))
-	return nil
-}
-
-// del signs the device identifier and asks the gateway to forget the device.
-func del(args []string) error {
-	fs := flag.NewFlagSet("delete", flag.ExitOnError)
-	c := connFlags(fs)
-	id := fs.String("id", "", "device identifier")
-	fs.Parse(args)
-	signer, err := c.signer()
-	if err != nil {
-		return err
-	}
-	sig, err := e2e.Sign(signer, []byte(*id))
-	if err != nil {
-		return err
-	}
-	client, closeFn, err := c.dial()
-	if err != nil {
-		return err
-	}
-	defer closeFn()
-	ctx, cancel := callContext()
-	defer cancel()
-	if _, err := client.DeleteDevice(ctx, &pushv1.DeleteDeviceRequest{DeviceIdentifier: *id, DeviceIdentifierSignature: sig}); err != nil {
-		return err
-	}
-	fmt.Println("deleted", *id)
 	return nil
 }
 

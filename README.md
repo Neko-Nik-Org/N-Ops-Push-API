@@ -9,7 +9,7 @@ Push gateway for [N-Ops](https://nops.app), the open-source infrastructure contr
 
 **Documentation: [docs.nops.app/self-hosting/push-gateway](https://docs.nops.app/self-hosting/push-gateway)** · [Self-hosting](https://docs.nops.app/self-hosting) · [Mobile app](https://docs.nops.app/mobile) · [Security](https://docs.nops.app/security) · [Project status](https://docs.nops.app/get-started/status)
 
-> A self-hosted push gateway for N-Ops. The Main API registers devices and hands over notifications that are already encrypted for each device and signed. The gateway checks the signature against the key pinned at registration and forwards the ciphertext to Apple Push Notification service (APNs) or Firebase Cloud Messaging (FCM HTTP v1). It never sees the notification text.
+> A self-hosted push gateway for N-Ops. The Main API hands over notifications that are already encrypted for each device, signed, and addressed with the device's push token. The gateway keeps no state: it checks the signature against its trusted signer key(s) and forwards the ciphertext to Apple Push Notification service (APNs) or Firebase Cloud Messaging (FCM HTTP v1). It never sees the notification text.
 
 The model follows Nextcloud's push proxy (push-v2): the server that creates a
 notification encrypts it per device and signs it; the proxy only holds the
@@ -24,10 +24,10 @@ RSA block.
 - **APNs delivery** – Alert pushes with `mutable-content` for a Notification Service Extension, `time-sensitive` and `critical` interruption levels, silent `content-available` pushes; development and production endpoints per device; HTTP/2 with a `.p8` key.
 - **FCM HTTP v1 delivery** – Data-only messages, so Android never displays ciphertext; targets Firebase installation IDs (FIDs) or legacy registration tokens; web clients through FCM's web SDK.
 - **Cannot read content** – Notifications are encrypted for a key that exists only on the device. No user names, org names or message metadata are stored.
-- **Signatures and key pinning** – Every registration and every notification is verified with RSA; the first signer key registered for a device is pinned against takeover.
+- **Signatures** – Every notification is verified with RSA against the Main API's public key(s) in the gateway's config. The signature also covers the hash of the push token, so a token cannot be swapped.
 - **API keys and mTLS** – Calls need an `x-api-key`; optionally every caller must present a client certificate.
 - **Abuse limits** – Replay guard, per-key rate limit, batch and size caps, and a cap on how many devices are reported as `unknown` per hour.
-- **Small and boring** – One Go process, one Postgres database, no admin UI, standard library HTTP clients for Apple and Google. The container runs as a non-root user with a health check.
+- **Small and boring** – One stateless Go process, no database, no admin UI, standard library HTTP clients for Apple and Google. The container runs as a non-root user with a health check.
 
 ## How it fits N-Ops
 
@@ -36,27 +36,24 @@ RSA block.
  -------------------------          --------                         ---------                  --------------
  1. creates a device key pair,
     gets its push token
- 2. sends token + provider +  ───►  stores user ↔ device,
-    device PUBLIC key               picks device_identifier,
-                                    signs it with the signer key
-                                 3. RegisterDevice  ───────────────►  verifies signature,
-                                                                      pins signer key,
-                                                                      stores token
-                                 4. new event for a user:
+ 2. sends token + provider +  ───►  stores user ↔ device
+    device PUBLIC key               (token, provider, device key)
+                                 3. new event for a user:
                                     for each of the user's devices
                                     SealAndSign(device key)
-                                 5. Deliver(up to 100)  ───────────►  checks hash, signature,
-                                                                      replay; sends  ──────────►  APNs / FCM
+                                 4. Deliver(up to 100, each with  ►  checks token hash, signature,
+                                    provider + push token)           replay; sends  ──────────►  APNs / FCM
                                                                                                      │
- 6. app decrypts nops-subject with the device PRIVATE key  ◄──────────────────────────────────────────┘
+ 5. app decrypts nops-subject with the device PRIVATE key  ◄──────────────────────────────────────────┘
 ```
 
 The Main API keeps the user, org and device mapping: it has to, because it
-encrypts for each device. The gateway only knows devices.
+encrypts for each device. The gateway stores nothing: every `Deliver` entry carries the push token it needs.
 
 ## Requirements
 
-- Go 1.26 or newer, `protoc` (`apt install protobuf-compiler` or `brew install protobuf`), and a Postgres instance (the bundled `docker compose` setup includes one). Or just Docker.
+- Go 1.26 or newer, `protoc` (`apt install protobuf-compiler` or `brew install protobuf`). Or just Docker.
+- The Main API's public signing key(s) as a PEM file (`SIGNER_PUBLIC_KEYS_PATH`). `nops-pushctl keygen` makes a test pair.
 - For iOS: an Apple Developer account, an APNs auth key (`.p8`) and the app's bundle id.
 - For Android or web: a Firebase project and a service account key for it.
 
@@ -68,8 +65,8 @@ At least one provider must be configured; either can be left out.
 
 ```bash
 cp .env.example .env
-$EDITOR .env                  # API_KEYS, POSTGRES_PASSWORD, provider ids, host paths of key files
-docker compose up -d --build  # also starts the postgres service
+$EDITOR .env                  # API_KEYS, SIGNER_PUBLIC_KEYS_HOST_PATH, provider ids, host paths of key files
+docker compose up -d --build
 docker compose ps             # STATUS shows (healthy) after a few seconds
 docker compose logs -f
 ```
@@ -79,8 +76,8 @@ docker compose logs -f
 ```bash
 make tools        # protoc-gen-go and protoc-gen-go-grpc
 make deps         # generate gen/ and write go.sum (commit go.sum afterwards)
-make test         # all tests (internal/store needs POSTGRES_TEST_DSN, else it's skipped)
-cp .env.example .env && $EDITOR .env   # point DATABASE_URL at your own Postgres instance
+make test         # all tests
+cp .env.example .env && $EDITOR .env   # set SIGNER_PUBLIC_KEYS_PATH to the Main API's public key file
 make run
 ```
 
@@ -91,12 +88,10 @@ make run
 ```bash
 make keys                                   # keys/signer.* and keys/device.*
 export NOPS_API_KEY=<one of API_KEYS>
-./bin/nops-pushctl register -id test-1 -provider fcm_fid -token <FID from a test phone>
-./bin/nops-pushctl send     -id test-1 -token <same FID> -text "Disk full on db-1" -priority high
+./bin/nops-pushctl send     -id test-1 -provider fcm_fid -token <FID from a test phone> -text "Disk full on db-1" -priority high
 #   sent=1 failed=0 unknown=[]
 #   nops-subject: AQEA...
 ./bin/nops-pushctl decrypt  -b64 <the nops-subject>    # prints: Disk full on db-1
-./bin/nops-pushctl delete   -id test-1
 ```
 
 With a made-up token the provider rejects the push and `send` prints
@@ -114,7 +109,7 @@ All settings are environment variables (`internal/config/config.go`);
 | `RATE_LIMIT_PER_MINUTE` | `1200` | Calls per minute per API key. |
 | `LISTEN_ADDR` | `:50051` | gRPC listen address. |
 | `HEALTH_ADDR` | `127.0.0.1:8081` | `GET /health` address. |
-| `DATABASE_URL` | empty (required) | Postgres connection string. The table is created automatically on first connect. |
+| `SIGNER_PUBLIC_KEYS_PATH` | empty (required) | PEM file with the Main API's RSA public signing key(s). Several keys allow rotation: a notification is accepted if any of them verifies it. |
 | `TLS_CERT`, `TLS_KEY` | empty | Server certificate and key. Empty means plaintext. |
 | `TLS_CLIENT_CA` | empty | If set, every caller must present a certificate signed by this CA (mTLS). |
 | `GRPC_REFLECTION` | `false` | Lets `grpcurl` discover the API. Development only. |
@@ -129,9 +124,8 @@ APNs is enabled when all four `APNS_*` key settings are set, FCM when both
 `FCM_*` are set; a half-configured provider is a startup error, and so is no
 provider at all. `docker-compose.yml` also reads `APNS_KEY_HOST_PATH`,
 `FCM_SERVICE_ACCOUNT_HOST_PATH`, `TLS_DIR_HOST_PATH`, `BIND_ADDR`,
-`PUBLISH_PORT`, and `POSTGRES_USER`/`POSTGRES_PASSWORD`/`POSTGRES_DB` for the
-bundled `postgres` service (keep `POSTGRES_PASSWORD` in sync with the
-password embedded in `DATABASE_URL`).
+`PUBLISH_PORT`, and `SIGNER_PUBLIC_KEYS_HOST_PATH` (the host file mounted at
+`SIGNER_PUBLIC_KEYS_PATH`).
 
 ## Apple setup
 
@@ -139,7 +133,7 @@ password embedded in `DATABASE_URL`).
 2. Set `APNS_TOPIC` to the app's bundle id.
 3. The app needs the Push Notifications capability and a Notification Service Extension that decrypts `nops-subject` (code below). For `CRITICAL` priority it also needs the `com.apple.developer.usernotifications.critical-alerts` entitlement, which Apple grants on request, and the user's separate permission; without it, send `HIGH`.
 
-Each APNs device is registered with `DEVELOPMENT` (debug builds from Xcode)
+Each APNs notification names `DEVELOPMENT` (debug builds from Xcode)
 or `PRODUCTION` (TestFlight and App Store) and is sent to the matching
 endpoint. A token sent to the wrong endpoint comes back as `BadDeviceToken`,
 the same answer as a dead token.
@@ -152,7 +146,7 @@ the same answer as a dead token.
 
 Since 2026 Firebase recommends Firebase installation IDs (FIDs) over
 registration tokens (Admin SDK v4.21.0 deprecated the token fields; there is
-no removal date yet). Register new Android builds with `FCM_FID` and keep
+no removal date yet). Use `FCM_FID` for new Android builds and keep
 `FCM_TOKEN` for older builds and for web.
 
 The gateway signs a JWT with the service account key, exchanges it at the
@@ -166,16 +160,13 @@ Every call needs `x-api-key` metadata.
 
 | RPC | What it does |
 | --- | --- |
-| `RegisterDevice` | Verifies `device_identifier_signature` with `signer_public_key`, pins that key, stores the push token. Call again whenever the token changes. |
-| `DeleteDevice` | Verifies the signature against the pinned key and deletes. Succeeds if the device is unknown. |
-| `Deliver` | Up to 100 notifications. Answers `sent`, `failed`, and `unknown`: devices the gateway does not know, or whose token the provider reports as permanently gone. Delete your own registration for every `unknown` id. |
+| `Deliver` | Up to 100 notifications. Each entry carries `provider`, `push_token` and (APNs) `apns_environment`. Answers `sent`, `failed`, and `unknown`: devices whose token the provider reports as permanently gone. Delete your own registration for every `unknown` id. |
 
 | Status | Message | Meaning |
 | --- | --- | --- |
 | `UNAUTHENTICATED` | `MISSING_API_KEY`, `INVALID_API_KEY` | Header absent or wrong. |
 | `RESOURCE_EXHAUSTED` | `RATE_LIMITED` | Over `RATE_LIMIT_PER_MINUTE`. |
-| `INVALID_ARGUMENT` | `INVALID_DEVICE_IDENTIFIER`, `INVALID_SIGNER_PUBLIC_KEY`, `INVALID_SIGNATURE`, `INVALID_PROVIDER`, `INVALID_PUSH_TOKEN`, `INVALID_APNS_ENVIRONMENT`, `INVALID_BATCH_SIZE` | Fix the request. |
-| `PERMISSION_DENIED` | `DEVICE_KEY_MISMATCH` | The device is pinned to another signer key. |
+| `INVALID_ARGUMENT` | `INVALID_BATCH_SIZE` | Fix the request. |
 | `INTERNAL` | `INTERNAL` | Logged on the gateway; nothing more is returned. |
 
 Problems with one notification inside `Deliver` never fail the call; they
@@ -226,9 +217,10 @@ resp, err := client.Deliver(ctx, &pushv1.DeliverRequest{Notifications: []*pushv1
 	Ciphertext: env.Ciphertext, Signature: env.Signature,
 	Type: pushv1.NotificationType_ALERT, Priority: pushv1.Priority_HIGH,
 	CollapseId: env.CollapseID, TtlSeconds: env.TTLSeconds,
+	Provider: pushv1.Provider_FCM_FID, PushToken: token, // the device's real push token
 }}})
 for _, id := range resp.GetUnknown() {
-	// delete your registration for id; the app registers again on next start
+	// the token is dead: delete your registration for id; the app registers again on next start
 }
 ```
 
@@ -301,27 +293,26 @@ against the reference.
 
 ## What the gateway sees and stores
 
-It cannot read notifications. Per device it stores, in Postgres: the
-`device_identifier` (chosen by the Main API), the pinned signer public key,
-the provider, the push token and its hash, the APNs environment, and
-created/updated timestamps. No user, org, IP address or message metadata.
+It cannot read notifications, and it stores nothing: no database, no files
+beyond its configuration. Push tokens exist in memory only while a request is
+being handled.
 
 In transit it sees which device gets a notification and when, its priority,
 and the ciphertext size. Apple and Google see the same timing and targets.
 
 Logs contain the method, result code, duration and an 8-character
 fingerprint of the API key; device identifiers appear shortened to 8
-characters; tokens and URLs that contain tokens are never logged. The
-database holds push tokens in clear text: treat it and its backups as
-sensitive.
+characters; tokens and URLs that contain tokens are never logged. Push tokens
+reach the gateway on every `Deliver`: use TLS or mTLS whenever the Main API is
+on another host.
 
 ## Security notes
 
-- **Pinning.** The registration signature proves the caller holds the private key for `signer_public_key`. The first key registered for a `device_identifier` is pinned in one atomic SQL statement; a later registration under another key gets `DEVICE_KEY_MISMATCH`. A token refresh under the same key is accepted.
-- **Two layers on Deliver.** The API key (and mTLS, if enabled) proves the caller may use the gateway; the per-notification signature proves the pinned signer created it.
+- **Trusted signers.** Only keys listed in `SIGNER_PUBLIC_KEYS_PATH` can sign notifications. There is no per-device pinning any more: the gateway holds no per-device state.
+- **Two layers on Deliver.** The API key (and mTLS, if enabled) proves the caller may use the gateway; the per-notification signature proves a trusted signer created it.
 - **Replays.** The gateway remembers `(device_identifier, signature)` for five minutes after a send and drops repeats, including duplicates inside one batch; it holds at most 16,384 entries. A failed send does not block a retry. The memory is per process: it is lost on restart and not shared between replicas, so run a single instance or accept replays inside the window.
-- **Token hash.** A notification whose `push_token_hash` does not match the stored token fails; this catches a Main API that holds an outdated token.
-- **Unknown cap.** At most 10 devices per hour are reported as `unknown` (never registered, or declared dead by Apple/Google); beyond that they count as `failed`. Apple answers a wrong-environment token like a dead one, and a misconfiguration should not make the Main API delete every registration at once.
+- **Token hash.** The `push_token_hash` is signed, and the gateway recomputes it from `push_token`. A notification whose token does not hash to it fails, so a token cannot be swapped without the signer key. `provider` and `apns_environment` are not signed; a wrong one just makes the provider reject the push.
+- **Unknown cap.** At most 10 devices per hour are reported as `unknown` (declared dead by Apple/Google); beyond that they count as `failed`. Apple answers a wrong-environment token like a dead one, and a misconfiguration should not make the Main API delete every registration at once.
 - **Limits.** 1 MiB per gRPC message, 100 notifications per `Deliver`, 2048-byte ciphertext, 64-byte collapse id, 28-day TTL, `RATE_LIMIT_PER_MINUTE` per API key, 16 provider calls in parallel per request.
 - **Transport.** Without `TLS_CERT` the gateway speaks plaintext gRPC and logs a warning. Use TLS, ideally mTLS, whenever the Main API is on another host.
 
@@ -338,7 +329,8 @@ Logs are JSON on stdout. Provider failures log Apple's reason
 | `InvalidProviderToken`, `ExpiredProviderToken` | Wrong Key ID or Team ID, revoked key, or a wrong system clock. |
 | `fcm: oauth exchange failed` | Wrong or revoked service account key, or a wrong clock. |
 | `SENDER_ID_MISMATCH` | The token belongs to another Firebase project. |
-| `push token hash does not match` | The Main API has an old token; it should re-register the device. |
+| `push token does not match its signed hash` | The Main API sent a token that differs from the one it signed. |
+| `signature does not verify` | The notification was signed by a key that is not in `SIGNER_PUBLIC_KEYS_PATH`. |
 
 When nothing arrives, check in this order: `docker compose ps` shows
 `healthy`; the gateway log has `"msg":"rpc"` lines with
@@ -349,20 +341,16 @@ per-notification lines for that device; then the provider errors above.
 mount it, update the settings, restart, send a real notification, then revoke
 the old key. Devices need no change.
 
-**Rotating the signer key.** Devices are pinned to the old key. For each
-device: `DeleteDevice` signed with the old key, then `RegisterDevice` with the
-new key. Do it in the Main API as a one-off job.
+**Rotating the signer key.** Put the new public key in `SIGNER_PUBLIC_KEYS_PATH`
+next to the old one and restart the gateway. Switch the Main API to the new
+key, then remove the old one and restart. No per-device work is needed.
 
-**Backups.** The only state is the Postgres database at `DATABASE_URL`. If
-it is lost, every `Deliver` reports devices as `unknown` (10 per hour, then
-`failed`) until the Main API registers them again; re-registering all
-devices from the Main API restores service at once. Back up the database
-the same way you would any other Postgres instance (`pg_dump`, managed
-snapshots, etc.).
+**Backups.** Nothing to back up: the gateway has no state besides its
+configuration and key files.
 
 ## Limitations
 
-- One gateway process talking to one Postgres database. The gateway itself keeps per-process in-memory state (replay guard, rate limiter), so running more than one gateway instance weakens those guarantees even though Postgres can take concurrent writers; treat it as one instance with a restart policy until that state is centralized too.
+- The gateway keeps per-process in-memory state (replay guard, rate limiter), so running more than one instance weakens those guarantees; treat it as one instance with a restart policy.
 - No retry queue. A push that fails at the provider is reported as `failed`; the Main API decides whether to resend (with a new signature, since replays are blocked).
 - No VoIP/PushKit calls yet, and no Web Push (VAPID) path: web clients go through FCM.
 - The user/org-to-device mapping lives in the Main API.
@@ -379,11 +367,10 @@ they never contact Apple or Google. Coverage by package:
 | Package | What the tests prove |
 | --- | --- |
 | `pkg/e2e` | Seal/Open round trip, tamper and wrong-key rejection, every signed field matters, key parsing. |
-| `internal/gateway` | Registration rules, key pinning, routing, forged/tampered/replayed entries rejected, unknown cap, and a full pipeline with the real APNs and FCM clients where each phone decrypts only its own push. |
+| `internal/gateway` | Push-target validation, routing, forged/tampered/replayed/token-swapped entries rejected, rotation with several signer keys, unknown cap, and a full pipeline with the real APNs and FCM clients where each phone decrypts only its own push. |
 | `internal/apns` | HTTP/2, headers, payload per priority and type, ES256 provider token, error classification, no token in errors. |
 | `internal/fcm` | OAuth JWT exchange and caching, data-only payload, FID vs token, error classification. |
-| `internal/store` | Postgres upsert, pinning. Needs `POSTGRES_TEST_DSN`, otherwise skipped. |
-| `internal/grpcapi` | API key and rate limit, status codes, register and deliver over a real gRPC connection. |
+| `internal/grpcapi` | API key and rate limit, status codes, deliver over a real gRPC connection. |
 | `internal/config`, `internal/auth`, `internal/health` | Settings validation, constant-time key match, health endpoint. |
 
 ### Verification status of this first version
@@ -393,9 +380,9 @@ The packages that use only the Go standard library (`pkg/e2e`,
 `internal/auth`, `internal/health`) were built and their tests passed with
 `-race`. The encryption and signature format was also checked independently:
 a separate Python program decrypted and verified Go output using only the
-description above. `internal/grpcapi`, `internal/store`, both `cmd/`
-programs and their tests could not be compiled against the real gRPC and
-Postgres libraries where this was written. They were type-checked against
+description above. `internal/grpcapi`, both `cmd/`
+programs and their tests could not be compiled against the real gRPC
+libraries where this was written. They were type-checked against
 stand-ins for those APIs, so the first `make deps && make test` on your
 machine is their first real build: fix anything it reports before deploying.
 
@@ -403,14 +390,13 @@ machine is their first real build: fix anything it reports before deploying.
 
 ```
 cmd/nops-push/       the gateway (also: nops-push healthcheck)
-cmd/nops-pushctl/    test client: keygen, register, send, delete, decrypt
+cmd/nops-pushctl/    test client: keygen, send, decrypt
 proto/               the gRPC contract
 gen/                 generated by `make gen` (not committed)
 pkg/e2e/             encryption and signature format, for the Main API too
-internal/gateway/    the rules; no gRPC or SQL in here
+internal/gateway/    the rules; no gRPC in here
 internal/apns/       APNs HTTP/2 client (standard library)
 internal/fcm/        FCM v1 client with service-account OAuth (standard library)
-internal/store/      Postgres
 internal/grpcapi/    gRPC adapter and interceptor
 internal/config/     environment variables
 internal/auth/       API keys

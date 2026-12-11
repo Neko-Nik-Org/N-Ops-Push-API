@@ -26,7 +26,7 @@ build: gen
 	go build -trimpath -o $(BIN)/nops-push ./cmd/nops-push
 	go build -trimpath -o $(BIN)/nops-pushctl ./cmd/nops-pushctl
 
-## test: all tests with the race detector (internal/store needs POSTGRES_TEST_DSN, else it's skipped)
+## test: all tests with the race detector
 test: gen
 	go test -race ./...
 

@@ -3,7 +3,6 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 )
@@ -12,7 +11,7 @@ import (
 type Config struct {
 	ListenAddr        string
 	HealthAddr        string
-	DatabaseURL       string
+	SignerKeysPath    string
 	APIKeys           []string
 	RateLimitPerMin   int
 	ReflectionEnabled bool
@@ -52,7 +51,7 @@ func Load(getenv func(string) string) (Config, error) {
 	c := Config{
 		ListenAddr:            get("LISTEN_ADDR", ":50051"),
 		HealthAddr:            get("HEALTH_ADDR", "127.0.0.1:8081"),
-		DatabaseURL:           get("DATABASE_URL", ""),
+		SignerKeysPath:        get("SIGNER_PUBLIC_KEYS_PATH", ""),
 		TLSCert:               get("TLS_CERT", ""),
 		TLSKey:                get("TLS_KEY", ""),
 		TLSClientCA:           get("TLS_CLIENT_CA", ""),
@@ -101,8 +100,8 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.TLSClientCA != "" && c.TLSCert == "" {
 		return c, errors.New("TLS_CLIENT_CA needs TLS_CERT and TLS_KEY")
 	}
-	if c.DatabaseURL == "" {
-		return c, fmt.Errorf("DATABASE_URL must not be empty")
+	if c.SignerKeysPath == "" {
+		return c, errors.New("SIGNER_PUBLIC_KEYS_PATH must not be empty: it is the Main API's public signing key(s)")
 	}
 	return c, nil
 }

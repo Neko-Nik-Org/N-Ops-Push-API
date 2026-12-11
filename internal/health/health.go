@@ -3,36 +3,22 @@
 package health
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
 )
 
-// Counter reports how many devices are registered.
-type Counter interface {
-	DeviceCount(ctx context.Context) (int, error)
-}
-
-// Handler answers {"status":"ok","devices":N}, or 503 if the store fails.
-func Handler(c Counter) http.Handler {
+// Handler answers {"status":"ok"}. The gateway keeps no state, so being able
+// to answer is the health check.
+func Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-		defer cancel()
 		w.Header().Set("Content-Type", "application/json")
-		n, err := c.DeviceCount(ctx)
-		if err != nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_ = json.NewEncoder(w).Encode(map[string]string{"status": "error"})
-			return
-		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok", "devices": n})
+		_, _ = w.Write([]byte(`{"status":"ok"}` + "\n"))
 	})
 	return mux
 }

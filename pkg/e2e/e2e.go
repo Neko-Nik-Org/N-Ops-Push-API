@@ -3,7 +3,7 @@
 //
 // The sender encrypts each notification for one device with that device's
 // RSA public key and signs it with its own signer key. The gateway verifies
-// the signature against the signer key pinned at registration and forwards
+// the signature against its trusted signer keys and forwards
 // the ciphertext untouched; only the device can decrypt it.
 //
 // Ciphertext layout (all integers big endian):

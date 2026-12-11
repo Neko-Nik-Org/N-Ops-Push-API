@@ -14,7 +14,7 @@ func base() map[string]string {
 		"FCM_PROJECT_ID":           "demo",
 		"FCM_SERVICE_ACCOUNT_PATH": "/secrets/fcm.json",
 		"API_KEYS":                 strings.Repeat("a", 64) + ", " + strings.Repeat("b", 64),
-		"DATABASE_URL":             "postgres://nops:nops@localhost:5432/nops_push?sslmode=disable",
+		"SIGNER_PUBLIC_KEYS_PATH":  "/secrets/signer.pub",
 	}
 }
 
@@ -23,7 +23,7 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.ListenAddr != ":50051" || c.DatabaseURL != base()["DATABASE_URL"] || c.RateLimitPerMin != 1200 {
+	if c.ListenAddr != ":50051" || c.SignerKeysPath != base()["SIGNER_PUBLIC_KEYS_PATH"] || c.RateLimitPerMin != 1200 {
 		t.Errorf("defaults = %+v", c)
 	}
 	if len(c.APIKeys) != 2 || !c.FCMEnabled() || c.APNsEnabled() || c.MTLSEnabled() || c.ReflectionEnabled {
@@ -34,7 +34,7 @@ func TestLoadDefaults(t *testing.T) {
 func TestLoadErrors(t *testing.T) {
 	tests := map[string]func(m map[string]string){
 		"no provider":        func(m map[string]string) { delete(m, "FCM_PROJECT_ID"); delete(m, "FCM_SERVICE_ACCOUNT_PATH") },
-		"no database url":    func(m map[string]string) { delete(m, "DATABASE_URL") },
+		"no signer keys":     func(m map[string]string) { delete(m, "SIGNER_PUBLIC_KEYS_PATH") },
 		"half fcm":           func(m map[string]string) { delete(m, "FCM_SERVICE_ACCOUNT_PATH") },
 		"half apns":          func(m map[string]string) { m["APNS_KEY_PATH"] = "/k.p8" },
 		"short api key":      func(m map[string]string) { m["API_KEYS"] = "short" },

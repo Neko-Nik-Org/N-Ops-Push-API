@@ -11,8 +11,8 @@ WORKDIR /src
 COPY . .
 
 # Generate the gRPC code, resolve modules if go.sum was not committed yet,
-# and build. CGO is off: both the gRPC stack and the Postgres driver (pgx)
-# are pure Go, so the binary is fully static.
+# and build. CGO is off: the gRPC stack is pure Go, so the binary is fully
+# static.
 RUN protoc -I proto \
       --go_out=. --go_opt=module=github.com/Neko-Nik-Org/N-Ops-Push-API \
       --go-grpc_out=. --go-grpc_opt=module=github.com/Neko-Nik-Org/N-Ops-Push-API \
@@ -27,7 +27,6 @@ FROM gcr.io/distroless/static-debian12:nonroot
 
 COPY --from=build /out/nops-push /nops-push
 USER nonroot:nonroot
-VOLUME ["/data"]
 EXPOSE 50051
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \

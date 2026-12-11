@@ -84,11 +84,10 @@ func TestPipeline(t *testing.T) {
 	}
 	fcmClient.WithEndpoint(srv.URL+"/send", srv.Client())
 
-	gw := gateway.New(gateway.NewMemoryStore(), apnsClient, fcmClient, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	signer, _ := rsa.GenerateKey(rand.Reader, 2048)
+	gw := gateway.New([]*rsa.PublicKey{&signer.PublicKey}, apnsClient, fcmClient, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	// The Main API's signer key, and two devices with their own keys.
-	signer, _ := rsa.GenerateKey(rand.Reader, 2048)
-	signerPEM, _ := e2e.MarshalPublicKeyPEM(&signer.PublicKey)
 	type phone struct {
 		id, provider, token, env string
 		key                      *rsa.PrivateKey
@@ -102,13 +101,6 @@ func TestPipeline(t *testing.T) {
 	for i := range phones {
 		p := &phones[i]
 		p.key, _ = rsa.GenerateKey(rand.Reader, 2048)
-		sig, _ := e2e.Sign(signer, []byte(p.id))
-		if err := gw.Register(ctx, gateway.Registration{
-			DeviceIdentifier: p.id, DeviceIdentifierSignature: sig, SignerPublicKeyPEM: string(signerPEM),
-			Provider: p.provider, PushToken: p.token, APNsEnvironment: p.env,
-		}); err != nil {
-			t.Fatalf("register %s: %v", p.id, err)
-		}
 		env, err := e2e.SealAndSign(signer, &p.key.PublicKey, p.id, p.token,
 			e2e.Options{Priority: "critical"}, []byte("PANIC: building A, "+p.id))
 		if err != nil {
@@ -118,6 +110,7 @@ func TestPipeline(t *testing.T) {
 			DeviceIdentifier: env.DeviceIdentifier, PushTokenHash: env.PushTokenHash,
 			Ciphertext: env.Ciphertext, Signature: env.Signature,
 			Type: env.Type, Priority: env.Priority, CollapseID: env.CollapseID, TTLSeconds: env.TTLSeconds,
+			Provider: p.provider, PushToken: p.token, APNsEnvironment: p.env,
 		})
 	}
 

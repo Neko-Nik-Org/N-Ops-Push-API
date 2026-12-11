@@ -11,7 +11,6 @@ make tools   # protoc plugins
 make test    # generates code, runs tests with -race
 ```
 
-`internal/store` tests need a Postgres: set `POSTGRES_TEST_DSN`, else they are skipped.
 Copy `.env.example` to `.env` for local runs. Never commit `.env`, keys or certs.
 
 ## Pull requests

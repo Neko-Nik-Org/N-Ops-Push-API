@@ -1,3 +1,10 @@
+> **Out of date.** This document describes the earlier design with a Postgres
+> device table, `RegisterDevice`/`DeleteDevice` and per-device key pinning. The
+> gateway is now stateless: each `Deliver` entry carries `provider`,
+> `push_token` and `apns_environment`, and trust comes from the signer public
+> keys in `SIGNER_PUBLIC_KEYS_PATH`. See the README and `push.proto` for the
+> current design; this file has not been rewritten yet.
+
 # nops-push — Technical Reference
 
 Audience: engineers integrating a Main API with this gateway, or operating

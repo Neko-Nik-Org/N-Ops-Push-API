@@ -25,38 +25,16 @@ func NewServer(gw *gateway.Gateway) *Server {
 	return &Server{gw: gw}
 }
 
-// RegisterDevice converts the request and lets the gateway validate it and pin
-// the signer key.
-func (s *Server) RegisterDevice(ctx context.Context, req *pushv1.RegisterDeviceRequest) (*pushv1.RegisterDeviceResponse, error) {
-	err := s.gw.Register(ctx, gateway.Registration{
-		DeviceIdentifier:          req.GetDeviceIdentifier(),
-		DeviceIdentifierSignature: req.GetDeviceIdentifierSignature(),
-		SignerPublicKeyPEM:        req.GetSignerPublicKey(),
-		Provider:                  providerName(req.GetProvider()),
-		PushToken:                 req.GetPushToken(),
-		APNsEnvironment:           environmentName(req.GetApnsEnvironment()),
-	})
-	if err != nil {
-		return nil, toStatus(ctx, err)
-	}
-	return &pushv1.RegisterDeviceResponse{}, nil
-}
-
-// DeleteDevice removes a device after the gateway checks the pinned key's signature.
-func (s *Server) DeleteDevice(ctx context.Context, req *pushv1.DeleteDeviceRequest) (*pushv1.DeleteDeviceResponse, error) {
-	if err := s.gw.Delete(ctx, req.GetDeviceIdentifier(), req.GetDeviceIdentifierSignature()); err != nil {
-		return nil, toStatus(ctx, err)
-	}
-	return &pushv1.DeleteDeviceResponse{}, nil
-}
-
 // Deliver converts a batch of up to 100 notifications and returns how many were
-// sent, failed, and which device identifiers are unknown to the gateway.
+// sent, failed, and which devices the provider reports as gone.
 func (s *Server) Deliver(ctx context.Context, req *pushv1.DeliverRequest) (*pushv1.DeliverResponse, error) {
 	batch := make([]gateway.Notification, len(req.GetNotifications()))
 	for i, n := range req.GetNotifications() {
 		batch[i] = gateway.Notification{
 			DeviceIdentifier: n.GetDeviceIdentifier(),
+			Provider:         providerName(n.GetProvider()),
+			PushToken:        n.GetPushToken(),
+			APNsEnvironment:  environmentName(n.GetApnsEnvironment()),
 			PushTokenHash:    n.GetPushTokenHash(),
 			Ciphertext:       n.GetCiphertext(),
 			Signature:        n.GetSignature(),
@@ -84,8 +62,6 @@ func toStatus(ctx context.Context, err error) error {
 	switch {
 	case errors.As(err, &invalid):
 		return status.Error(codes.InvalidArgument, invalid.Code)
-	case errors.Is(err, gateway.ErrKeyMismatch):
-		return status.Error(codes.PermissionDenied, "DEVICE_KEY_MISMATCH")
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return status.FromContextError(err).Err()
 	default:
